@@ -87,4 +87,8 @@ export class HomePage extends BasePage {
   async getHomePageTitle(): Promise<string> {
         return await this.page.title();
     }
+
+    async getcurrentUrl(): Promise<string> {
+        return await this.page.url();
+    }
 }

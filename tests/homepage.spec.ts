@@ -67,4 +67,8 @@ homepage = new HomePage(page);
         await expect(page).toHaveURL(/route=account\/account|route=account\/login/);
     });
 
-
+// 9. Verify current homepage URL
+test('Verify Current Homepage URL', async ({ page }) => {
+    const currentUrl = await homepage.getcurrentUrl();
+    expect(currentUrl).toBe('https://naveenautomationlabs.com/opencart/');
+});
