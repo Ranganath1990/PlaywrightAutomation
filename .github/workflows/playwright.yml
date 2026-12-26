@@ -1,27 +1,89 @@
+
 name: Playwright Tests
+
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, staging]
+
   pull_request:
-    branches: [ main, master ]
+    branches: [main, staging]
+
+  workflow_dispatch:
+
+  # Daily execution at 09:00 AM India time
+  schedule:
+    - cron: '0 9 * * *'
+      timezone: 'Asia/Kolkata'
+
+permissions:
+  contents: read
+
 jobs:
   test:
     timeout-minutes: 60
     runs-on: ubuntu-latest
+
+    env:
+      OPENCART_EMAIL: ${{ secrets.OPENCART_EMAIL }}
+      OPENCART_PASSWORD: ${{ secrets.OPENCART_PASSWORD }}
+
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
-      with:
-        node-version: lts/*
-    - name: Install dependencies
-      run: npm ci
-    - name: Install Playwright Browsers
-      run: npx playwright install --with-deps
-    - name: Run Playwright tests
-      run: npx playwright test
-    - uses: actions/upload-artifact@v4
-      if: ${{ !cancelled() }}
-      with:
-        name: playwright-report
-        path: playwright-report/
-        retention-days: 30
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
+
+      - name: Run Playwright tests
+        id: playwright
+        continue-on-error: true
+        run: npx playwright test
+
+      - name: Generate Allure HTML report
+        if: always()
+        run: npx allure generate allure-results --clean -o allure-report
+
+      - name: Upload Allure report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      # ==========================================
+      # GMAIL EMAIL NOTIFICATION - ENABLE LATER
+      # ==========================================
+
+      # - name: Email manager
+      #   if: always()
+      #   uses: dawidd6/action-send-mail@v18
+      #   with:
+      #     server_address: smtp.gmail.com
+      #     server_port: 465
+      #     secure: true
+      #     username: ${{ secrets.GMAIL_USERNAME }}
+      #     password: ${{ secrets.GMAIL_APP_PASSWORD }}
+      #     subject: 'Playwright Execution - ${{ steps.playwright.outcome }}'
+      #     to: ${{ secrets.MANAGER_EMAIL }}
+      #     from: 'Playwright Automation <${{ secrets.GMAIL_USERNAME }}>'
+      #     html_body: |
+      #       <h2>Playwright Automation Report</h2>
+      #       <p>Status: ${{ steps.playwright.outcome }}</p>
+      #       <p>Repository: ${{ github.repository }}</p>
+      #       <p>Branch: ${{ github.ref_name }}</p>
+      #       <p><a href="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}">View execution and download Allure report</a></p>
+
+      - name: Fail workflow if tests failed
+        if: steps.playwright.outcome == 'failure'
+        run: exit 1
